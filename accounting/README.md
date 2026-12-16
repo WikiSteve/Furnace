@@ -109,3 +109,23 @@ An interruption can abort SQLite's outer transaction or interrupt savepoint
 cleanup. Use a dedicated transaction. On any exception, discard the transaction
 and verify schema state after reopening before another attempt. Do not commit
 other work on a connection after a failed provisioning call.
+
+## When can the reader move forward?
+
+A usage row can arrive before the gateway records the final request status.
+If events 41 and 43 are complete but 42 is waiting, advancing to 43 would
+lose the chance to account for 42. Call `finalized_prefix(db, events)` in the
+same read transaction used to load the page. It returns only event 41.
+After the next snapshot sees 42 finish, the reader can process 42 and 43.
+
+Pass up to 128 pairs of positive SQLite integers in increasing sequence order.
+Save the last returned sequence only after committing the corresponding
+output. An empty prefix means keep the current cursor. On ValueError, discard
+the page and investigate. A missing linked request or a NULL status can hold
+progress indefinitely. Reconcile the writer before moving past such a gap.
+
+This assumes the writer records every applicable attempt link **before**
+publishing usage and never changes a final status. The helper treats unlinked
+attempts as final. A failed request can be final, and a completed request can
+still have unknown account attribution. Keep the separate collision and
+receipt checks. Reverting a reader change must preserve the last durable cursor.
