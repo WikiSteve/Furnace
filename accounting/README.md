@@ -49,3 +49,28 @@ It handles SQLite connections with either setting of `count_changes`.
 The binding stores the attempt, call, generation and selected model only.
 The collector supplies the bucket from the separately reviewed scope. Neither
 a selection nor a row count is evidence that a provider received the request.
+
+## Detecting duplicate calls across pages
+
+Use `collisions.unique_calls(db, attempts)` inside the same read transaction
+as the rest of the attribution checks. Pass up to 128 distinct positive
+attempt IDs. A call must match exactly in both tables and occur just once
+in each, even outside the requested page. Missing or ambiguous calls return
+`None` for their attempt.
+
+For large histories, provision indexes on both tables before collecting.
+The helper never creates indexes or ends the transaction.
+
+```sql
+CREATE INDEX gateway_call ON gateway_attempt(call_id);
+CREATE INDEX binding_call ON go_binding(call_id);
+```
+
+SQLite can use the ordinary equality predicate to find possible siblings
+before checking exact bytes. The work-budget tests catch a return to scanning
+the history for each row. They also exercise correctness without indexes.
+
+A reader can miss a retry committed after its snapshot began. Advance the
+collector only after the writer has finalized the call and ruled out further
+attempts. This helper alone cannot establish finality or replace the receipt
+and policy checks in `join_verified`.
