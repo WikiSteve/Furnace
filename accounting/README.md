@@ -74,3 +74,38 @@ A reader can miss a retry committed after its snapshot began. Advance the
 collector only after the writer has finalized the call and ruled out further
 attempts. This helper alone cannot establish finality or replace the receipt
 and policy checks in `join_verified`.
+
+## Setting up the binding table
+
+Use `binding_schema.provision(db)` on a trusted SQLite connection with
+default text handling and the standard tuple or SQLite row factory.
+Acquire the application writer lock and start an explicit write transaction
+first. The caller owns the commit and must roll back on failure.
+
+```python
+from binding_schema import provision
+
+db.execute("BEGIN IMMEDIATE")
+try:
+    provision(db)
+    db.commit()
+except Exception:
+    db.rollback()
+    raise
+```
+
+The helper creates the binding table and its call index, or adds the missing
+index to a compatible table. It rejects incompatible declarations, extra
+indexes, triggers and temporary objects that would interfere with writes.
+It leaves existing rows alone. The gateway owns the separate gateway call
+index. Provisioning does not populate historical accounts, grant access to a
+provider or enable account reporting.
+
+Use a disposable database to rehearse this before a migration. Roll back
+uncommitted changes if the schema check fails. After commit, disable callers
+before reverting the code and preserve the binding history.
+
+An interruption can abort SQLite's outer transaction or interrupt savepoint
+cleanup. Use a dedicated transaction. On any exception, discard the transaction
+and verify schema state after reopening before another attempt. Do not commit
+other work on a connection after a failed provisioning call.
