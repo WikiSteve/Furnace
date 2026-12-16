@@ -13,7 +13,7 @@ jobs:
       - name: Run offline suites
         run: |
           set -eu
-          for suite in accounting; do
+          for suite in accounting registry qualification; do
             test -f "$suite/README.md"
             python3 -B -m unittest discover -s "$suite"
           done
