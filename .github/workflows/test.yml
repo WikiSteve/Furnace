@@ -1,0 +1,19 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run offline suites
+        run: |
+          set -eu
+          for suite in accounting; do
+            test -f "$suite/README.md"
+            python3 -B -m unittest discover -s "$suite"
+          done
