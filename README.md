@@ -6,12 +6,18 @@ Furnace is a project for routing AI requests across providers while keeping a re
 
 This first public release contains standalone Python components. It does not include a hosted endpoint, provider credentials, live account data or a deployable inference server.
 
+[Furnace Registry](registry/README.md) records account generations and checks synchronization receipts. A listing alone never authorizes traffic.
+
+[Qualification](qualification/README.md) schedules parallel checks under shared provider and account limits. An application must supply the authorized transport.
+
 [Account attribution](accounting/README.md) connects the account selected before sending to the completion recorded afterwards. Imagine two accounts serving the same model. If a request times out on the first account and succeeds on the second, the model name alone cannot tell you which quota to debit. Furnace keeps the account unknown when the evidence is ambiguous.
 
-Run the offline tests from the project root with Python 3.11 or later.
+Run the offline tests from the project root with Python 3.11 or later on Linux.
 
 ```sh
-python3 -B -m unittest discover -s accounting
+for suite in accounting registry qualification; do
+  python3 -B -m unittest discover -s "$suite" || exit 1
+done
 ```
 
 All examples use synthetic records. A passing test does not establish live model availability or serving cost.
